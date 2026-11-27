@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Black Friday Tracker</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="site-header-inner">
+      <div class="brand">
+        <span class="brand-icon" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+            <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="7.5" cy="7.5" r="1.5" fill="currentColor"/>
+          </svg>
+        </span>
+        <h1>Black Friday Tracker</h1>
+      </div>
+      <div class="topbar-actions">
+        <button id="btn-help" class="btn btn-ghost btn-sm" title="Jak korzystać ze strony">Instrukcja</button>
+        <button id="btn-export" class="btn btn-ghost btn-sm" title="Eksportuj listę do pliku JSON">Eksport</button>
+        <label class="btn btn-ghost btn-sm" title="Importuj listę z pliku JSON">
+          Import
+          <input type="file" id="input-import" accept="application/json" hidden />
+        </label>
+        <button id="btn-add-product" class="btn btn-primary btn-sm" title="Dodaj nowy produkt">+ Dodaj</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="app-shell">
+    <section class="stats-grid" aria-label="Podsumowanie listy">
+      <div class="stat-card">
+        <span class="stat-label">Produkty</span>
+        <strong id="stat-total" class="stat-value">0</strong>
+      </div>
+      <div class="stat-card stat-highlight">
+        <span class="stat-label">Okazje BF</span>
+        <strong id="stat-deals" class="stat-value">0</strong>
+      </div>
+      <div class="stat-card stat-bought">
+        <span class="stat-label">Kupione</span>
+        <strong id="stat-bought" class="stat-value">0</strong>
+      </div>
+    </section>
+
+    <section class="controls-bar">
+      <div class="search-wrap">
+        <input
+          type="search"
+          id="search-input"
+          placeholder="Szukaj produktu, wariantu lub notatki..."
+          aria-label="Szukaj produktu"
+        />
+      </div>
+
+      <div class="filters-right">
+        <div class="view-toggle" role="group" aria-label="Układ kart produktów">
+          <button type="button" id="btn-view-vertical" class="view-btn active" title="Widok pionowy (kafelki)" aria-label="Widok pionowy">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <rect x="2" y="2" width="5" height="5" rx="1.2" stroke="currentColor" stroke-width="1.5"/>
+              <rect x="9" y="2" width="5" height="5" rx="1.2" stroke="currentColor" stroke-width="1.5"/>
+              <rect x="2" y="9" width="5" height="5" rx="1.2" stroke="currentColor" stroke-width="1.5"/>
+              <rect x="9" y="9" width="5" height="5" rx="1.2" stroke="currentColor" stroke-width="1.5"/>
+            </svg>
+          </button>
+          <button type="button" id="btn-view-horizontal" class="view-btn" title="Widok poziomy (wiersze)" aria-label="Widok poziomy">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <rect x="2" y="2.5" width="12" height="3" rx="1" stroke="currentColor" stroke-width="1.5"/>
+              <rect x="2" y="6.5" width="12" height="3" rx="1" stroke="currentColor" stroke-width="1.5"/>
+              <rect x="2" y="10.5" width="12" height="3" rx="1" stroke="currentColor" stroke-width="1.5"/>
+            </svg>
+          </button>
+        </div>
+
+        <select id="status-filter" aria-label="Filtruj status">
+          <option value="all">Wszystkie</option>
+          <option value="watching">Szukam</option>
+          <option value="bought">Kupione</option>
+          <option value="skipped">Odłożone</option>
+        </select>
+
+        <select id="sort-select" aria-label="Sortuj produkty">
+          <option value="default">Sortuj: Domyślnie</option>
+          <option value="deal-desc">Najlepsza okazja (%)</option>
+          <option value="avg-asc">Cena: rosnąco</option>
+          <option value="avg-desc">Cena: malejąco</option>
+          <option value="name-asc">Nazwa: A–Z</option>
+        </select>
+      </div>
+    </section>
+
+    <nav id="category-pills" class="category-pills" aria-label="Kategorie produktów"></nav>
+
+    <main id="products-grid" class="products-grid"></main>
+
+    <div id="empty-state" class="empty-state hidden">
+      <p id="empty-state-text">Twoja lista Black Friday 2026 jest jeszcze pusta.</p>
+      <div class="empty-actions">
+        <button id="btn-empty-add" class="btn btn-primary">+ Dodaj pierwszy produkt</button>
+        <button id="btn-empty-help" class="btn btn-ghost">Jak to działa? (Instrukcja)</button>
+        <button id="btn-reset-filters" class="btn btn-ghost hidden">Wyczyść filtry</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal dodawania / edycji produktu -->
+  <div id="product-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-backdrop" id="modal-backdrop"></div>
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 id="modal-title">Dodaj produkt</h2>
+        <button id="btn-close-modal" class="btn-icon" aria-label="Zamknij">&times;</button>
+      </div>
+
+      <form id="product-form" class="product-form">
+        <input type="hidden" id="field-id" />
+
+        <div class="form-row two-col">
+          <div class="form-group">
+            <label for="field-name">Nazwa produktu *</label>
+            <input type="text" id="field-name" required placeholder="np. Twinkly Icicle 190 LED" />
+          </div>
+
+          <div class="form-group">
+            <label for="field-category">Kategoria *</label>
+            <input type="text" id="field-category" list="category-suggestions" required placeholder="np. Smart Home & Oświetlenie" />
+            <datalist id="category-suggestions">
+              <option value="Smart Home"></option>
+              <option value="Elektronika"></option>
+              <option value="Audio"></option>
+              <option value="Komputery"></option>
+              <option value="Gaming"></option>
+              <option value="Software"></option>
+              <option value="Dom"></option>
+              <option value="Motoryzacja"></option>
+              <option value="Spożywcze"></option>
+              <option value="Książki"></option>
+              <option value="Inne"></option>
+            </datalist>
+          </div>
+        </div>
+
+        <div class="form-row two-col">
+          <div class="form-group">
+            <label for="field-manufacturer-url">Strona producenta (opcjonalnie)</label>
+            <input type="url" id="field-manufacturer-url" placeholder="https://..." />
+          </div>
+          <div class="form-group">
+            <label for="field-image-url">Link do obrazka (opcjonalnie)</label>
+            <input type="url" id="field-image-url" placeholder="https://... (puste = ikona)" />
+          </div>
+        </div>
+        <div class="form-row two-col">
+          <div class="form-group">
+            <label for="field-variant">Wariant / Notatka (opcjonalnie)</label>
+            <input type="text" id="field-variant" placeholder="np. 190 LED RGBW (5x0,7m), wersja EU (-TEU)" />
+          </div>
+          <div class="form-group">
+            <label for="field-best-url">Link do oferty „Obecna” (opcjonalnie)</label>
+            <input type="url" id="field-best-url" placeholder="https://... (puste = najtańszy sklep)" />
+          </div>
+        </div>
+
+        <fieldset class="prices-fieldset">
+          <legend>Średnie ceny (rok, PLN)</legend>
+          <div class="form-row three-col">
+            <div class="form-group">
+              <label for="field-ceneo">Ceneo (średnia)</label>
+              <input type="number" id="field-ceneo" min="0" step="0.01" placeholder="np. 455" />
+            </div>
+            <div class="form-group">
+              <label for="field-allegro">Allegro (średnia)</label>
+              <input type="number" id="field-allegro" min="0" step="0.01" placeholder="np. 445" />
+            </div>
+            <div class="form-group">
+              <label for="field-amazon">Amazon.pl (średnia)</label>
+              <input type="number" id="field-amazon" min="0" step="0.01" placeholder="np. 435" />
+            </div>
+          </div>
+          <p class="form-hint" id="computed-avg-preview">Wyliczona średnia roczna: —</p>
+        </fieldset>
+
+        <div class="form-row three-col">
+          <div class="form-group">
+            <label for="field-target">Cel BF (zł)</label>
+            <input type="number" id="field-target" min="0" step="0.01" placeholder="np. 380" />
+          </div>
+          <div class="form-group">
+            <label for="field-current">Obecna (zł)</label>
+            <input type="number" id="field-current" min="0" step="0.01" placeholder="Wpisz aktualną cenę" />
+          </div>
+          <div class="form-group">
+            <label for="field-status">Status</label>
+            <select id="field-status">
+              <option value="watching">Szukam</option>
+              <option value="bought">Kupione</option>
+              <option value="skipped">Odłożone</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" id="btn-cancel-modal" class="btn btn-ghost">Anuluj</button>
+          <button type="submit" class="btn btn-primary">Zapisz produkt</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal potwierdzenia usunięcia produktu -->
+  <div id="delete-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="delete-modal-title">
+    <div class="modal-backdrop" id="delete-modal-backdrop"></div>
+    <div class="modal-content modal-sm">
+      <div class="modal-header">
+        <h2 id="delete-modal-title">Usuń produkt</h2>
+        <button id="btn-close-delete-modal" class="btn-icon" aria-label="Zamknij">&times;</button>
+      </div>
+      <p id="delete-modal-message" class="delete-message">Czy na pewno chcesz usunąć ten produkt z listy?</p>
+      <div class="modal-footer">
+        <button type="button" id="btn-cancel-delete" class="btn btn-ghost">Anuluj</button>
+        <button type="button" id="btn-confirm-delete" class="btn btn-danger-solid">Usuń produkt</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal instrukcji -->
+  <div id="help-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="help-modal-title">
+    <div class="modal-backdrop" id="help-modal-backdrop"></div>
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 id="help-modal-title">Jak działa lista Black Friday 2026?</h2>
+        <button id="btn-close-help-modal" class="btn-icon" aria-label="Zamknij">&times;</button>
+      </div>
+      <div class="help-body">
+        <ol class="help-list">
+          <li><strong>Dodawanie produktów:</strong> Kliknij <strong>+ Dodaj</strong> w górnym pasku. Wpisz nazwę, wybierz lub wpisz kategorię (np. <em>Elektronika</em>, <em>Gaming</em>, <em>Dom</em>) oraz podaj średnie ceny z ostatniego roku z <strong>Ceneo</strong>, <strong>Allegro</strong> i <strong>Amazon.pl</strong>.</li>
+          <li><strong>Automatyczna średnia i cel (-40%):</strong> Strona sama wylicza średnią roczną z podanych źródeł i ustawia domyślny cel na Black Friday na poziomie <strong>-40%</strong> (możesz też wpisać własny cel).</li>
+          <li><strong>Sprawdzanie ofert na żywo:</strong> Na każdej karcie masz szybkie linki (<strong>Prod.</strong>, <strong>GG</strong> dla gier/software, <strong>Pepper</strong>, <strong>Ceneo</strong>, <strong>Allegro</strong>, <strong>Amazon</strong>). Gdy znajdziesz cenę, wpisz ją w pole <strong>Zmień obecną</strong> — strona pokaże zniżkę, a klikalne okienko <strong>Obecna ↗</strong> przeniesie Cię prosto do najtańszego sklepu (lub podanego linku).</li>
+          <li><strong>Widok i oznaczanie:</strong> Przełączaj układ między kafelkami a listą poziomą ikonami obok wyszukiwarki. Kupione produkty oznaczysz przyciskiem <strong>Kupione</strong>.</li>
+          <li><strong>Zapisywanie danych:</strong> Zmiany zapisują się automatycznie w pamięci przeglądarki (<code>localStorage</code>). Możesz też podłączyć plik <code>products.json</code> w stopce na dole (w Chrome/Edge/Brave), uruchomić <code>start.command</code> lub korzystać z <strong>Eksport</strong> / <strong>Import</strong> JSON.</li>
+          <li><strong>Automatyczna aktualizacja cen przez agenta AI:</strong> W folderze ze stroną znajduje się plik <code>aktualizacja-cen.md</code>. Wpisz w terminalu agenta (np. Antigravity): <code>/browser Wykonaj instrukcję z aktualizacja-cen.md</code> (upewnij się, że w Chrome włączyłeś <code>chrome://inspect/#remote-debugging</code> oraz dostęp do Chrome w ustawieniach macOS), a agent sprawdzi ceny na żywo i zaktualizuje listę.</li>
+        </ol>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="btn-ok-help" class="btn btn-primary">Rozumiem</button>
+      </div>
+    </div>
+  </div>
+
+  <footer class="footer">
+    <span id="storage-status">Sprawdzanie trybu zapisu...</span>
+    <button id="btn-connect-file" class="link-btn hidden" title="Wybierz plik products.json, aby zapisywać do niego zmiany bez serwera">Podłącz plik products.json</button>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
